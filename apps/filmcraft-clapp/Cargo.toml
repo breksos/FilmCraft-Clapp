@@ -20,4 +20,4 @@ path = "src/main.rs"
 clappkit = { path = "../../clappkit", default-features = false, features = ["standalone"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
 serde_json = { workspace = true }
-getrandom = "0.3"
+getrandom = "0.4"
