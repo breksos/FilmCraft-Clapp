@@ -44,12 +44,12 @@ jobs:
       CRAFT_FONTS_REQUIRED: "1"
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
 
       - name: Check out craft-fonts
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: storytold/craft-fonts
           ref: ${{ env.CRAFT_FONTS_REF }}
@@ -58,7 +58,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -74,7 +74,6 @@ jobs:
         id: pack
         run: |
           out="$(bash packaging/clapp/pack.sh)"
-          echo "file=$out" >>"$GITHUB_OUTPUT"
           echo "name=$(basename -- "$out")" >>"$GITHUB_OUTPUT"
 
       - name: Smoke-test the packaged binary
@@ -89,10 +88,10 @@ jobs:
         if: runner.os == 'macOS'
         run: codesign --verify --deep --strict --verbose=2 pkg/bin/FilmCraft.app
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ${{ steps.pack.outputs.name }}
-          path: ${{ steps.pack.outputs.file }}
+          path: ${{ steps.pack.outputs.name }}
           if-no-files-found: error
           compression-level: 0
 
@@ -104,7 +103,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           path: dist
           merge-multiple: true
