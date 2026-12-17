@@ -46,7 +46,8 @@ fn runtime() -> tokio::runtime::Runtime {
 }
 
 /// One of FilmCraft's own programs (`filmcraft`, the editor; `filmcraft-cli`, the headless
-/// engine). In a depot they sit in `editor/` beside `bin/`; in a dev build, beside this binary
+/// engine). In a depot they sit in `editor/` beside `bin/` (macOS: `editor/` beside this binary
+/// inside the .app bundle); in a dev build, beside this binary
 /// in `target/<profile>/`. `FILMCRAFT_CLAPP_EDITOR_DIR` overrides both.
 pub fn locate(name: &str) -> Result<std::path::PathBuf, String> {
     let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
@@ -58,6 +59,8 @@ pub fn locate(name: &str) -> Result<std::path::PathBuf, String> {
         if let Some(root) = bin.parent() {
             dirs.push(root.join("editor"));
         }
+        // The macOS depot: bin/FilmCraft.app/Contents/MacOS/{filmcraft, editor/}.
+        dirs.push(bin.join("editor"));
         dirs.push(bin);
     }
     // In a depot `bin/filmcraft` is this very binary; never mistake it for the editor.

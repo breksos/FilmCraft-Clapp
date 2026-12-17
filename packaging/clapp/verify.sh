@@ -4,7 +4,7 @@
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/lib.sh"
 
 DIST="$(bash "$ROOT/packaging/clapp/package.sh")"
-BIN="$DIST/bin/filmcraft$(exe_suffix)"
+BIN="$DIST/$(manifest connector.cliBin "$DIST/clatch.json")"
 
 step "clatch validate"
 if CLATCH="$(find_clatch)"; then

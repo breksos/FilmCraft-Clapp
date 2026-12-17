@@ -45,5 +45,11 @@ Dev without Clatch: `CLATCH_STANDALONE=1 target/release/filmcraft-clapp app`, th
 `target/release/filmcraft-clapp status`. `FILMCRAFT_CLAPP_EDITOR_DIR` points the clapp at
 another editor build.
 
-A depot carries one OS. `package.sh` builds for the host; macOS would also need the
-`.app` bundle the template's `lib.sh` makes, which is not ported yet.
+A depot carries one OS. `package.sh` builds for the host. On macOS it wraps the clapp and the
+editor in one ad-hoc-signed `bin/FilmCraft.app` (the clapp is the bundle's executable, the
+editor sits in `Contents/MacOS/editor/`), and the depot manifest's `launch.macos` and `cliBin`
+point inside it.
+
+CI: `.github/workflows/clapp.yml` builds and packs the `.clapp` for Windows x64 and macOS
+arm64 on every push and pull request (download it from the run's artifacts). Pushing a `v*`
+tag also attaches both `.clapp` files to a GitHub release.

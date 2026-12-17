@@ -1,0 +1,114 @@
+name: Clapp
+
+# Builds FilmCraft as a Clatch app (packaging/clapp/pack.sh) for Windows x64 and macOS arm64,
+# smoke-tests the packaged binary, and uploads the .clapp. A `v*` tag also attaches the .clapp
+# files to a GitHub release. Unsigned: the macOS bundle is ad-hoc signed only.
+on:
+  push:
+    branches: [main, clapp]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clapp-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Same craft-fonts commit as upstream FilmCraft's ci.yml and release.yml.
+  CRAFT_FONTS_REF: b076417b5880bd4154bd22f00695b1d28c6bea83
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+          - name: macos-arm64
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+      CRAFT_FONTS_REQUIRED: "1"
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out craft-fonts
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: ${{ env.CRAFT_FONTS_REF }}
+          path: craft-fonts
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: clapp-${{ matrix.name }}
+          cache-on-failure: true
+
+      - name: Test the clapp crate
+        run: cargo test -p filmcraft-clapp --locked
+
+      - name: Build and pack the .clapp
+        id: pack
+        run: |
+          out="$(bash packaging/clapp/pack.sh)"
+          echo "file=$out" >>"$GITHUB_OUTPUT"
+          echo "name=$(basename -- "$out")" >>"$GITHUB_OUTPUT"
+
+      - name: Smoke-test the packaged binary
+        run: |
+          bin="pkg/$(node -p 'require("./pkg/clatch.json").connector.cliBin')"
+          echo "cliBin: $bin"
+          "$bin" help
+          cat pkg/clatch.json
+          find pkg -type f | sort
+
+      - name: Check the macOS bundle signature
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict --verbose=2 pkg/bin/FilmCraft.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: ${{ steps.pack.outputs.file }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.clapp
+          generate_release_notes: true
