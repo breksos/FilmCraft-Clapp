@@ -1,0 +1,23 @@
+[package]
+name = "filmcraft-clapp"
+description = "FilmCraft as a Clatch app: the editor window for the human, the `filmcraft` CLI for the agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Packaged as `bin/filmcraft`: one binary, two roles (`filmcraft app` / `filmcraft <verb>`).
+# Named differently here only because the desktop app already builds `filmcraft` into target/.
+[[bin]]
+name = "filmcraft-clapp"
+path = "src/main.rs"
+
+[dependencies]
+# The clappkit core only: control pipe, GUI<->CLI ipc, role dispatch. No Tauri, no icon codec -
+# the window is the existing egui editor, which this binary supervises.
+clappkit = { path = "../../clappkit", default-features = false, features = ["standalone"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
+serde_json = { workspace = true }
+getrandom = "0.3"

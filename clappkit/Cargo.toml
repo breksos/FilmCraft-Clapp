@@ -1,0 +1,69 @@
+[workspace]
+members = ["crates/clapp-ipc", "crates/clapp-pipe"]
+
+[package]
+name = "clappkit"
+version = "0.1.0"
+edition = "2021"
+description = "The SDK every clapp is built on: the Clatch control pipe, the app's own GUI<->CLI IPC, one-binary-two-roles dispatch, paths, atomic persistence and the Tauri glue."
+license = "Apache-2.0"
+
+# The Dock-icon helper needs the `icon` feature (it calls into that module), so gate the
+# binary on it: without this, `cargo build --no-default-features` — the headless/core-only
+# build the comment below advertises — tries to build this bin and fails.
+[[bin]]
+name = "dock-icon"
+path = "src/bin/dock-icon.rs"
+required-features = ["icon"]
+
+# What a clapp pays for. The CORE (control pipe, IPC, role dispatch, paths, store,
+# asset, window policy) is dependency-light and GUI-free, so a headless clapp — or a
+# tool that links clappkit only for `ipc::request` — never compiles a PNG codec, AppKit
+# or a webview.
+[features]
+default = ["icon", "standalone"]
+# The Dock/taskbar icon for a bare-executable clapp (icon.rs): a PNG codec + AppKit.
+icon = ["dep:image", "dep:cocoa", "dep:objc"]
+# The Tauri GUI half every clapp was copy-pasting (app.rs): apply_icon, window_cmd,
+# asset, spawn_ipc. OFF by default so the core stays tauri-free; a GUI clapp opts in
+# with `clappkit = { path = "…", features = ["tauri"] }`.
+tauri = ["dep:tauri", "icon"]
+# The CLATCH_STANDALONE dev hatch (clatch_init running bare, no launcher). ON by default so
+# `cargo run`, tests and the packaged round-trip keep it; a fail-closed release depot depends
+# on clappkit with `default-features = false` and omits it, and then CLATCH_STANDALONE=1
+# cannot make the shipped binary run without Clatch.
+standalone = ["clapp-pipe/standalone"]
+
+# Depended on by every clapp so the plumbing lives in ONE place (DRY).
+[dependencies]
+# The wire, ours - the two LOCAL path crates below (crates/clapp-ipc, crates/clapp-pipe):
+# no ssh://, no key, no vendored copy, so a fresh clone or a CI runner just builds.
+# (History: these were once pulled from the launcher's private repo over ssh://, which meant
+# nothing without a key could build a clapp, so every clapp carried a copy of the launcher's
+# source in vendor/ to cope. A platform ships an SDK, not its client's source inside every
+# app; docs/protocol.md is the contract and lives here, so the binding that speaks it lives
+# here too - now as these path crates.)
+clapp-ipc = { path = "crates/clapp-ipc", version = "0.1.0" }
+clapp-pipe = { path = "crates/clapp-pipe", version = "0.1.0" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+# Inset a full-bleed icon tile to the native Dock/taskbar grid at runtime (icon.rs). PNG
+# only — no extra codecs; used on every OS (macOS Dock + the Windows/Linux window icon).
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+# The `tauri` feature only. Same version + feature set the four clapps already declare,
+# so enabling it adds NOTHING to their dependency graph — it only moves code out of them.
+tauri = { version = "2", features = ["image-png"], optional = true }
+
+# macOS-only: set the running app's Dock icon (a bare executable has none). The classic
+# cocoa/objc bindings are version-stable and coexist with tauri's objc2. See icon.rs.
+[target.'cfg(target_os = "macos")'.dependencies]
+cocoa = { version = "0.26", optional = true }
+objc = { version = "0.2", optional = true }
+
+[lints.rust]
+# `objc`'s `msg_send!` / `class!` still expand to the retired
+# `feature = "cargo-clippy"` cfg. Declared EXPECTED rather than allowed outright,
+# so the lint keeps catching a real feature typo of ours.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }

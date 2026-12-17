@@ -1,0 +1,49 @@
+{
+  "manifestVersion": 1,
+  "type": "clapp",
+  "id": "ai.storyteller.filmcraft",
+  "name": "FilmCraft",
+  "description": "A video editor you and your agent cut in together.",
+  "about": "FilmCraft is a full non-linear video editor: timeline, multicam, color, effects, captions, transcripts and export. As a clapp it opens its own window for you and gives your agent the same project through the `filmcraft` command, so the agent can cut, import, inspect and screenshot while you watch every change land in the window. When you edit and pause, the agent is told.",
+  "tags": [
+    "video",
+    "editor",
+    "creative"
+  ],
+  "version": "0.21.1",
+  "protocol": 2,
+  "icon": "assets/app-icon/filmcraft-1024.png",
+  "launch": {
+    "windows": "bin/filmcraft.exe",
+    "macos": "bin/filmcraft",
+    "linux": "bin/filmcraft",
+    "args": [
+      "app"
+    ]
+  },
+  "connector": {
+    "cli": "filmcraft",
+    "cliBin": "bin/filmcraft",
+    "commands": [
+      { "name": "status", "about": "whether the editor is open, and the project's name, path and unsaved state" },
+      { "name": "inspect", "about": "read the project's bins, the active sequence's tracks and clips, or the window's state" },
+      { "name": "commands", "about": "list the engine commands every menu and panel action is made of" },
+      { "name": "describe", "about": "one engine command's description and parameters" },
+      { "name": "exec", "about": "run an engine command on the open project" },
+      { "name": "open", "about": "open a project file in the window" },
+      { "name": "import", "about": "import media files into the project" },
+      { "name": "save", "about": "save the project, or save it as a new file" },
+      { "name": "play", "about": "start playback in the Program monitor" },
+      { "name": "stop", "about": "stop playback" },
+      { "name": "screenshot", "about": "save a PNG of the window or one panel" },
+      { "name": "say", "about": "show the human a line in the status bar" },
+      { "name": "focus", "about": "bring the FilmCraft window to the front" },
+      { "name": "control", "about": "send a raw control-channel request to the window" },
+      { "name": "headless", "about": "run the headless engine CLI on project files, without the window" },
+      { "name": "close", "about": "quit the FilmCraft window" }
+    ],
+    "signals": [
+      { "id": "changed", "type": "context" }
+    ]
+  }
+}
