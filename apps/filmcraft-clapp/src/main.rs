@@ -10,6 +10,7 @@
 
 mod app;
 mod cli;
+mod data;
 mod link;
 mod watch;
 
@@ -19,6 +20,8 @@ use clappkit::role::Role;
 pub const APP_ID: &str = "ai.storyteller.filmcraft";
 /// `connector.cli` in clatch.json: the name of the ipc socket both roles derive.
 pub const CLI: &str = "filmcraft";
+/// The one signal the app emits, with its type: must equal `connector.signals` in clatch.json.
+pub const SIGNAL_CHANGED: &str = "changed";
 
 fn main() {
     match clappkit::role::role() {
@@ -74,4 +77,27 @@ pub fn locate(name: &str) -> Result<std::path::PathBuf, String> {
 pub fn die(msg: &str) -> ! {
     eprintln!("{CLI}: {msg}");
     std::process::exit(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    fn manifest() -> Value {
+        serde_json::from_str(include_str!("../../../clatch.json")).unwrap()
+    }
+
+    #[test]
+    fn the_code_and_the_manifest_name_the_same_app() {
+        let m = manifest();
+        assert_eq!(m["id"], super::APP_ID);
+        assert_eq!(m["connector"]["cli"], super::CLI);
+        assert_eq!(m["launch"]["args"], serde_json::json!(["app"]));
+    }
+
+    #[test]
+    fn the_emitted_signal_is_the_declared_one() {
+        let signals = manifest()["connector"]["signals"].clone();
+        assert_eq!(signals, serde_json::json!([{"id": super::SIGNAL_CHANGED, "type": "context"}]));
+    }
 }

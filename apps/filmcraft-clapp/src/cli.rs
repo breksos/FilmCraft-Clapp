@@ -67,7 +67,7 @@ pub async fn run(args: Vec<String>) {
         "close" => json!({"op": "quit"}),
         "inspect" => inspect(&rest),
         "commands" | "describe" => {
-            let list = request(call("engine.commands", json!({}), &opts)).await;
+            let list = request(verb, call("engine.commands", json!({}), &opts)).await;
             commands(verb, list, &rest, &opts)
         }
         "exec" => {
@@ -103,7 +103,7 @@ pub async fn run(args: Vec<String>) {
         }
         other => fail(&format!("unknown command `{other}` (try: {CLI} help)")),
     };
-    print(&request(req).await);
+    print(&request(verb, req).await);
 }
 
 #[derive(Default)]
@@ -188,14 +188,14 @@ fn headless(rest: &[String]) -> ! {
 }
 
 /// Send one request to the running app; its `result`, or exit with its error.
-async fn request(mut req: Value) -> Value {
+async fn request(verb: &str, mut req: Value) -> Value {
     // Who is calling: Clatch puts the agent's id in its shell.
     if let Some(agent) = std::env::var("CLATCH_AGENT_ID").ok().filter(|s| !s.is_empty()) {
         req["agent"] = json!(agent);
     }
     match clappkit::ipc::request(CLI, &req).await {
         Ok(v) if v.get("ok") == Some(&Value::Bool(true)) => v.get("result").cloned().unwrap_or(Value::Null),
-        Ok(v) => fail(v.get("error").and_then(Value::as_str).unwrap_or("rejected")),
+        Ok(v) => fail(&explain(verb, v.get("error").and_then(Value::as_str).unwrap_or("rejected"))),
         Err(e) => fail(&e.to_string()),
     }
 }
@@ -306,5 +306,31 @@ mod tests {
             let verb = line.split_whitespace().next().unwrap();
             assert!(verb == "help" || declared.contains(&verb), "`{verb}` is in the help but not declared");
         }
+    }
+}
+
+/// The engine's refusal, with the CLI's own way out where the engine names a menu action.
+fn explain(verb: &str, error: &str) -> String {
+    if verb == "save" && error.contains("no path") {
+        return format!("this project has never been saved: run `{CLI} save <path>` with a project file path, e.g. `{CLI} save cut.fcproj`");
+    }
+    error.to_string()
+}
+
+#[cfg(test)]
+mod explain_tests {
+    use super::*;
+
+    #[test]
+    fn saving_a_never_saved_project_names_the_working_command() {
+        let said = explain("save", "file.save: no path (use Save As)");
+        assert!(said.contains("filmcraft save <path>"), "{said}");
+        assert!(!said.contains("Save As"));
+    }
+
+    #[test]
+    fn other_refusals_pass_through_unchanged() {
+        assert_eq!(explain("exec", "no path"), "no path");
+        assert_eq!(explain("save", "disk full"), "disk full");
     }
 }

@@ -4,6 +4,7 @@
 //! loopback port and a fresh token that only this process knows. This process is the clapp
 //! Clatch sees: it lives exactly as long as the editor window does.
 
+use crate::data;
 use crate::link::{self, Link};
 use crate::watch::{Seen, Watch};
 use crate::{CLI, die};
@@ -41,7 +42,20 @@ pub async fn run(extra: Vec<String>) {
 
     let control = clappkit::connect_or_die_with(CLI, shutdown_hook(editor.clone(), link.clone())).await;
 
-    let child = Command::new(&editor_bin)
+    let mut editor_cmd = Command::new(&editor_bin);
+    // Under Clatch the editor keeps its state in <CLATCH_DATA_DIR>/editor, seeded once from the
+    // person's ordinary FilmCraft folder. Standalone (no absolute CLATCH_DATA_DIR) it keeps its own.
+    if let Some(dir) = data::editor_dir(std::env::var_os("CLATCH_DATA_DIR")) {
+        if let Some(source) = data::normal_dir(|k| std::env::var_os(k)) {
+            match data::seed(&source, &dir) {
+                Ok(true) => eprintln!("{CLI}: copied your FilmCraft settings from {} to {}", source.display(), dir.display()),
+                Ok(false) => {}
+                Err(e) => eprintln!("{CLI}: could not copy your FilmCraft settings (starting without them): {e}"),
+            }
+        }
+        editor_cmd.env("FILMCRAFT_DATA_DIR", dir);
+    }
+    let child = editor_cmd
         .arg("--control")
         .arg(port.to_string())
         .args(&extra)
@@ -196,7 +210,7 @@ async fn watch_edits(ctx: Ctx) {
         let edit = ctx.watch.lock().await.observe(&now, Instant::now());
         if let Some(e) = edit {
             ctx.control.emit(
-                "changed",
+                crate::SIGNAL_CHANGED,
                 Vec::new(),
                 json!({
                     "what": "the human edited the project in FilmCraft",
